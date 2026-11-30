@@ -167,6 +167,10 @@ summary { cursor: pointer; color: #888; text-align: center; }
 <script src="focloir.js"></script>
 <script src="bailte/ceatharlach.js?v=1"></script>
 <script>
+if (typeof BAILTE_CONTAE === 'undefined') {   // the county map file didn't load: say so instead of leaving a blank page
+  document.body.innerHTML = '<div style="padding:2rem;text-align:center;font-family:system-ui;color:#555"><h1 style="color:#e94560">An Dúshlán Mór</h1><p style="margin-top:1rem">Níor lódáladh léarscáil an chontae (bailte/ceatharlach.js).</p></div>';
+  throw new Error('bailte/ceatharlach.js missing');
+}
 /* ══════════ An Dúshlán Mór ══════════
    One county at a time, one attempt a day. Every correct answer fills the next townland and is saved straight away.
    A wrong answer, running out of time, or "Stop" ends today's attempt. Progress lives on this device (localStorage)

@@ -181,6 +181,8 @@ summary { cursor: pointer; color: #888; text-align: center; }
 
 <script src="focloir.js"></script>
 <script src="learscail-naisiunta.js?v=5"></script>
+<script>var CONTAETHA = {};</script>
+<script src="bailte-liosta.js?v=2"></script><!-- bump ?v= each time a county is added -->
 <script>
 /* ══════════ An Dúshlán Mór ══════════
    Pick a county on the national map, then fill its townlands one correct answer at a time.
@@ -188,11 +190,7 @@ summary { cursor: pointer; color: #888; text-align: center; }
    Every correct answer is saved straight away. A wrong answer, running out of time, or "Stop" ends today's attempt.
    Progress lives on this device (localStorage) and can be moved to another device with the progress code.
    Add ?tastail=1 to the address to skip the daily limit while testing.
-   To add a county: make its bailte-*.js file and add a line to CONTAETHA below. */
-const CONTAETHA = {
-  'Ceatharlach': { file: 'bailte-ceatharlach.js?v=2', n: 601, gen: 'Cheatharlach' },
-  'Lú':          { file: 'bailte-lu.js?v=1',          n: 665, gen: 'Lú' }
-};
+   To add a county: build its file with togalai-contae.html, which also updates bailte-liosta.js (the list of counties). */
 const WORDS = Object.keys(DICT);
 const WORD_MS = 5000;
 const LS = 'dushlan_mor';

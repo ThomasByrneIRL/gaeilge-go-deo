@@ -1,6 +1,6 @@
 // An Dúshlán Mór: the townlands of Contae Cheatharlach as SVG paths (viewBox 0 0 800 994), ordered north to south.
-// Each entry: [Irish name, English name, path]. Source: OpenStreetMap via Townlands.ie (© OpenStreetMap contributors, ODbL). Simplified for screen use.
-var BAILTE_CONTAE = {ga: "Ceatharlach", W: 800, H: 994, t: [
+// Each entry: [Irish name (English where no Irish name is recorded), English name, path]. Source: OpenStreetMap via Townlands.ie (© OpenStreetMap contributors, ODbL). Simplified for screen use.
+(window.BAILTE = window.BAILTE || {})["Ceatharlach"] = {ga: "Ceatharlach", W: 800, H: 994, t: [
 ["Baile an Mhablaigh","Maplestown","M501 7l4 2 6 10-12 2 1 4 4 5 5 13-9 6-5-3-11-20-7-3 3-11 2 2 3 0 4-1 3-8 6 0z"],
 ["Ráth Choill","Rahill","M546 40l-6 0-3-6-14 5-2-5-11-16-5-9 8-1 12-8 15 14 8 3 3 2 0 2-1 4 0 2-3 0 0 10z"],
 ["Cnocán Uí Cheallaigh","Mountkelly","M574 35l4-10 1-7 5 3 5 0 1-1 5 2 4 1 2 2 6 13 6 10 1-1-2 5-28-7 2-9z"],

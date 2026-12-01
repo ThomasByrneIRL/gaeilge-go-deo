@@ -88,6 +88,19 @@ select.opt { font-family: inherit; }
 .stop-link { background: none; border: none; color: #999; font-size: .82rem; text-decoration: underline; cursor: pointer; margin-top: .6rem; }
 .hint { color: #aaa; font-size: .74rem; margin-top: .25rem; }
 
+
+/* national map on the start screen */
+.ire { width: 100%; max-width: min(230px, 34vh * .772); margin: .2rem auto 0; }
+.ire svg { display: block; width: 100%; height: auto; }
+.ire path { fill: #e3e3dc; stroke: #fff; stroke-width: 1.4; stroke-linejoin: round; }
+.ire path.av { fill: #9fd3ad; cursor: pointer; }
+.ire path.fin { fill: #2a9d47; cursor: pointer; }
+.ire path.sel { fill: #e94560; cursor: pointer; }
+@media (hover:hover) { .ire path.av:hover { fill: #6fbf85; } }
+.key { display: flex; gap: .8rem; justify-content: center; font-size: .75rem; color: #888; margin-top: .3rem; }
+.key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.cname { font-weight: bold; font-size: 1.1rem; color: #e94560; }
+
 /* progress code */
 details { margin-top: 1.2rem; text-align: left; font-size: .88rem; color: #555; }
 summary { cursor: pointer; color: #888; text-align: center; }
@@ -102,21 +115,23 @@ summary { cursor: pointer; color: #888; text-align: center; }
 <!-- START -->
 <div id="start-screen" class="screen">
   <h1>An Dúshlán Mór</h1>
-  <p class="sub">Freagra ceart amháin in aghaidh gach baile fearainn.<br>Botún nó am caite: sin a bhfuil go dtí amárach. Coinnítear gach baile a líon tú.</p>
+  <p class="sub">Freagra ceart amháin in aghaidh gach baile fearainn. Botún nó am caite: sin a bhfuil go dtí amárach.</p>
 
-  <div class="lbl">Contae</div>
-  <div class="opt-row"><select class="opt on" id="county-sel"><option value="Ceatharlach">Ceatharlach · 601 baile fearainn</option></select></div>
+  <div class="ire" id="ire-map"></div>
+  <div class="key"><span><i style="background:#9fd3ad"></i>ar fáil</span><span><i style="background:#e94560"></i>roghnaithe</span><span><i style="background:#2a9d47"></i>críochnaithe</span></div>
 
-  <div class="lbl">Treo</div>
-  <div class="opt-row" id="dir-row">
-    <button class="opt on" data-d="thuaidh" onclick="pickDir('thuaidh')">Ó thuaidh ó dheas</button>
-    <button class="opt" data-d="dheas" onclick="pickDir('dheas')">Ó dheas ó thuaidh</button>
-  </div>
-
-  <div class="prog" id="start-prog" style="margin-top:1rem">
-    <div class="tmap whole" id="start-map"></div>
+  <div class="prog" style="margin-top:.5rem">
+    <div class="cname" id="c-name"></div>
     <div class="prog-num" id="start-num"></div>
     <div class="bar"><i id="start-bar"></i></div>
+  </div>
+
+  <div id="dir-wrap">
+    <div class="lbl">Treo</div>
+    <div class="opt-row" id="dir-row">
+      <button class="opt on" data-d="thuaidh" onclick="pickDir('thuaidh')">Ó thuaidh ó dheas</button>
+      <button class="opt" data-d="dheas" onclick="pickDir('dheas')">Ó dheas ó thuaidh</button>
+    </div>
   </div>
   <div class="note" id="start-note"></div>
   <button class="big-btn" id="go-btn" onclick="startAttempt()">Tosaigh</button>
@@ -129,7 +144,7 @@ summary { cursor: pointer; color: #888; text-align: center; }
     <div class="code-box"><input id="code-in" placeholder="GGD-…"><button onclick="loadCode()">Lódáil</button></div>
     <div class="note" id="code-note"></div>
   </details>
-  <p class="credit">Bailte fearainn: © OpenStreetMap · Townlands.ie</p>
+  <p class="credit">Bailte fearainn agus léarscáil: © OpenStreetMap · Townlands.ie</p>
 </div>
 
 <!-- GAME -->
@@ -165,65 +180,95 @@ summary { cursor: pointer; color: #888; text-align: center; }
 </div>
 
 <script src="focloir.js"></script>
-<script src="bailte-ceatharlach.js?v=1"></script>
+<script src="learscail-naisiunta.js?v=5"></script>
 <script>
-if (typeof BAILTE_CONTAE === 'undefined') {   // the county map file didn't load: say so instead of leaving a blank page
-  document.body.innerHTML = '<div style="padding:2rem;text-align:center;font-family:system-ui;color:#555"><h1 style="color:#e94560">An Dúshlán Mór</h1><p style="margin-top:1rem">Níor lódáladh léarscáil an chontae (bailte-ceatharlach.js).</p></div>';
-  throw new Error('bailte-ceatharlach.js missing');
-}
 /* ══════════ An Dúshlán Mór ══════════
-   One county at a time, one attempt a day. Every correct answer fills the next townland and is saved straight away.
-   A wrong answer, running out of time, or "Stop" ends today's attempt. Progress lives on this device (localStorage)
-   and can be moved to another device with the progress code. Add ?tastail=1 to the address to skip the daily limit while testing. */
+   Pick a county on the national map, then fill its townlands one correct answer at a time.
+   One county at a time (finish it before starting another) and one attempt a day.
+   Every correct answer is saved straight away. A wrong answer, running out of time, or "Stop" ends today's attempt.
+   Progress lives on this device (localStorage) and can be moved to another device with the progress code.
+   Add ?tastail=1 to the address to skip the daily limit while testing.
+   To add a county: make its bailte-*.js file and add a line to CONTAETHA below. */
+const CONTAETHA = {
+  'Ceatharlach': { file: 'bailte-ceatharlach.js?v=2', n: 601, gen: 'Cheatharlach' },
+  'Lú':          { file: 'bailte-lu.js?v=1',          n: 665, gen: 'Lú' }
+};
 const WORDS = Object.keys(DICT);
 const WORD_MS = 5000;
 const LS = 'dushlan_mor';
 const TEST = /[?&]tastail=1(&|$)/.test(location.search);
-const C = BAILTE_CONTAE, N = C.t.length;
 
-/* ── saved state ── */
-// { c: county, d: 'thuaidh'|'dheas', n: townlands filled, day: 'YYYY-MM-DD' of the last attempt, f: [finished counties] }
+/* ── saved state ──
+   { c: county chosen, d: 'thuaidh'|'dheas', n: townlands filled in that county, day: 'YYYY-MM-DD' of the last attempt, f: [finished counties] } */
 let S = load();
-function blank() { return { c: C.ga, d: 'thuaidh', n: 0, day: '', f: [] }; }
-function load() { try { const s = JSON.parse(localStorage.getItem(LS)); if (s && typeof s.n === 'number') return s; } catch (e) {} return blank(); }
+function blank() { return { c: 'Ceatharlach', d: 'thuaidh', n: 0, day: '', f: [] }; }
+function load() { try { const s = JSON.parse(localStorage.getItem(LS)); if (s && typeof s.n === 'number' && CONTAETHA[s.c]) { s.f = s.f || []; return s; } } catch (e) {} return blank(); }
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function playedToday() { return !TEST && S.day === today(); }
-
-/* ── order: north to south is the file order; south to north is the reverse ── */
-function order() { const idx = C.t.map((_, i) => i); return S.d === 'dheas' ? idx.reverse() : idx; }
-let ORD = order();
-function nameAt(k) { const r = C.t[ORD[k]]; return r ? r : ['', '', '']; }
+function total(c) { return CONTAETHA[c].n; }
+function inProgress() { return S.n > 0 && S.n < total(S.c) && !S.f.includes(S.c); }   // a county started but not finished locks the others
 function fmtN(n) { return n.toLocaleString('ga'); }
 
-/* ── maps ── */
-function drawMap(el, cls) {
+/* ── county data, loaded only when that county is chosen ── */
+let C = null, N = 0, ORD = [];
+const loading = {};
+function loadCounty(ga) {
+  if (window.BAILTE && BAILTE[ga]) return Promise.resolve(BAILTE[ga]);
+  if (!loading[ga]) loading[ga] = new Promise((ok, bad) => {
+    const s = document.createElement('script'); s.src = CONTAETHA[ga].file;
+    s.onload = () => (window.BAILTE && BAILTE[ga]) ? ok(BAILTE[ga]) : bad();
+    s.onerror = () => { delete loading[ga]; bad(); };
+    document.head.appendChild(s);
+  });
+  return loading[ga];
+}
+function useCounty(ga) { C = BAILTE[ga]; N = C.t.length; ORD = order(); }
+// north to south is the file order; south to north is the reverse
+function order() { const idx = C.t.map((_, i) => i); return S.d === 'dheas' ? idx.reverse() : idx; }
+
+/* ── national map on the start screen ── */
+function drawIreland() {
+  const el = document.getElementById('ire-map');
+  if (!el.firstChild) el.innerHTML = '<svg viewBox="0 0 610 790">' + Object.keys(CONTAE_PATHS).map(n => '<path data-c="' + n + '" d="' + CONTAE_PATHS[n] + '"><title>' + n + '</title></path>').join('') + '</svg>';
+  el.querySelectorAll('path').forEach(p => {
+    const c = p.dataset.c, has = !!CONTAETHA[c];
+    p.setAttribute('class', !has ? '' : S.f.includes(c) ? 'fin' + (c === S.c ? ' sel' : '') : c === S.c ? 'sel' : 'av');
+    p.onclick = has ? () => chooseCounty(c) : null;
+  });
+}
+function chooseCounty(c) {
+  const note = document.getElementById('start-note');
+  if (c === S.c) return;
+  if (inProgress()) { note.textContent = 'Críochnaigh ' + S.c + ' ar dtús (' + fmtN(S.n) + ' / ' + fmtN(total(S.c)) + ').'; return; }
+  S.c = c; S.n = S.f.includes(c) ? total(c) : 0; save(); goStart();
+}
+
+/* ── townland maps ── */
+function drawMap(el, extra) {
   el.innerHTML = '<svg viewBox="0 0 ' + C.W + ' ' + C.H + '" preserveAspectRatio="xMidYMid meet">' +
-    C.t.map((r, i) => '<path data-i="' + i + '" d="' + r[2] + '"></path>').join('') + (cls || '') + '</svg>';
+    C.t.map((r, i) => '<path data-i="' + i + '" d="' + r[2] + '"></path>').join('') + (extra || '') + '</svg>';
   return el.querySelector('svg');
 }
 function paint(el, filled, current, state) {
-  const done = new Set(ORD.slice(0, filled));
-  const cur = current >= 0 && current < N ? ORD[current] : -1;
-  el.querySelectorAll('path[data-i]').forEach(p => {
-    const i = +p.dataset.i;
-    p.setAttribute('class', done.has(i) ? 'd' : i === cur ? (state || 'n') : '');
-  });
+  const done = new Set(ORD.slice(0, filled)), cur = current >= 0 && current < N ? ORD[current] : -1;
+  el.querySelectorAll('path[data-i]').forEach(p => { const i = +p.dataset.i; p.setAttribute('class', done.has(i) ? 'd' : i === cur ? (state || 'n') : ''); });
 }
 function paintOne(el, i, cls) { const p = el.querySelector('path[data-i="' + i + '"]'); if (p) p.setAttribute('class', cls); }
 
-let zoomSvg, miniSvg, bbox = [], vb = [0, 0, C.W, C.H], vbAnim;
+let zoomSvg, miniSvg, bbox = [], bboxOf = '', vb = [0, 0, 100, 100], vbAnim;
 function setupGameMaps() {
   zoomSvg = drawMap(document.getElementById('zoom-map'));
   miniSvg = drawMap(document.getElementById('mini-map'), '<rect id="mini-box"></rect>');
-  if (!bbox.length) zoomSvg.querySelectorAll('path').forEach((p, i) => { const b = p.getBBox(); bbox[i] = [b.x + b.width / 2, b.y + b.height / 2, b.width, b.height]; });
+  vb = [0, 0, C.W, C.H];
+  if (bboxOf !== C.ga) { bbox = []; zoomSvg.querySelectorAll('path').forEach((p, i) => { const b = p.getBBox(); bbox[i] = [b.x + b.width / 2, b.y + b.height / 2, b.width, b.height]; }); bboxOf = C.ga; }
 }
-// Zoom the big map onto the townland being played, with neighbours around it
+// Zoom the big map onto the townland being played, with its neighbours around it
 function zoomTo(i, instant) {
   const wrap = document.getElementById('zoom-wrap'), asp = (wrap.clientWidth || 300) / (wrap.clientHeight || 260);
   const b = bbox[i] || [C.W / 2, C.H / 2, 100, 100];
-  let h = Math.max(150, b[3] * 3, (b[2] * 3) / asp), w = h * asp;
-  let x = Math.min(Math.max(b[0] - w / 2, -40), C.W - w + 40), y = Math.min(Math.max(b[1] - h / 2, -40), C.H - h + 40);
+  const h = Math.max(150, b[3] * 3, (b[2] * 3) / asp), w = h * asp;
+  const x = Math.min(Math.max(b[0] - w / 2, -40), C.W - w + 40), y = Math.min(Math.max(b[1] - h / 2, -40), C.H - h + 40);
   const to = [x, y, w, h], from = vb.slice(), t0 = performance.now();
   cancelAnimationFrame(vbAnim);
   const step = now => {
@@ -239,22 +284,31 @@ function zoomTo(i, instant) {
 /* ── screens ── */
 let screen = 'start-screen';
 function show(id) { ['start-screen', 'game-screen', 'end-screen'].forEach(s => document.getElementById(s).style.display = s === id ? 'block' : 'none'); screen = id; }
-function progHtml(n) { return fmtN(n) + ' <small>/ ' + fmtN(N) + ' baile fearainn · ' + Math.floor(n / N * 100) + '%</small>'; }
+function progHtml(n, tot) { return fmtN(n) + ' <small>/ ' + fmtN(tot) + ' baile fearainn · ' + Math.floor(n / tot * 100) + '%</small>'; }
 
 function goStart() {
-  ORD = order();
-  document.querySelectorAll('#dir-row .opt').forEach(b => { b.classList.toggle('on', b.dataset.d === S.d); b.disabled = S.n > 0 && S.n < N; });
-  drawMap(document.getElementById('start-map')); paint(document.getElementById('start-map'), S.n, -1);
-  document.getElementById('start-num').innerHTML = progHtml(S.n);
-  document.getElementById('start-bar').style.width = (S.n / N * 100) + '%';
+  const tot = total(S.c), fin = S.f.includes(S.c), n = fin ? tot : S.n;
+  drawIreland();
+  document.getElementById('c-name').textContent = S.c;
+  document.getElementById('start-num').innerHTML = progHtml(n, tot);
+  document.getElementById('start-bar').style.width = (n / tot * 100) + '%';
+  document.querySelectorAll('#dir-row .opt').forEach(b => { b.classList.toggle('on', b.dataset.d === S.d); b.disabled = n > 0; });
+  document.getElementById('dir-wrap').style.display = fin ? 'none' : '';
   const go = document.getElementById('go-btn'), note = document.getElementById('start-note');
-  if (S.n >= N) { go.disabled = true; note.textContent = 'Tá Ceatharlach críochnaithe agat! Tá tuilleadh contaetha ag teacht.'; }
-  else if (playedToday()) { go.disabled = true; note.textContent = 'D’imir tú inniu cheana. Ar ais amárach!'; }
-  else { go.disabled = false; go.textContent = S.n ? 'Lean ar aghaidh' : 'Tosaigh'; note.textContent = S.n > 0 ? 'Treo socraithe go dtí go mbeidh an contae críochnaithe.' : (TEST ? 'Mód tástála: gan teorainn laethúil.' : ''); }
+  go.disabled = true;
+  if (fin) { note.textContent = S.c + ' críochnaithe! Roghnaigh contae eile ar an léarscáil.'; }
+  else if (playedToday()) { note.textContent = 'D’imir tú inniu cheana. Ar ais amárach!'; }
+  else {
+    note.textContent = n > 0 ? 'Treo socraithe go dtí go mbeidh ' + S.c + ' críochnaithe.' : (TEST ? 'Mód tástála: gan teorainn laethúil.' : 'Tapáil contae glas chun é a roghnú.');
+    go.textContent = n ? 'Lean ar aghaidh' : 'Tosaigh';
+    const want = S.c;
+    loadCounty(want).then(() => { if (S.c === want && screen === 'start-screen') go.disabled = false; })
+      .catch(() => { note.textContent = 'Níor lódáladh léarscáil ' + want + '. Bain triail as arís ar ball.'; });
+  }
   document.getElementById('code-out').value = makeCode();
   show('start-screen');
 }
-function pickDir(d) { if (S.n > 0 && S.n < N) return; S.d = d; save(); goStart(); }
+function pickDir(d) { if (S.n > 0) return; S.d = d; save(); goStart(); }
 
 /* ── audio (as An Dúshlán) ── */
 let _ca = null, _na = null, _nw = null;
@@ -277,9 +331,11 @@ let locked = true, correctIdx = 0, curWord = '', deadline = 0, raf = 0, todaySta
 function rnd(ex) { let w; do { w = WORDS[Math.floor(Math.random() * WORDS.length)]; } while (w === ex); return w; }
 
 function startAttempt() {
-  if (playedToday() || S.n >= N) return goStart();
+  if (playedToday() || S.f.includes(S.c) || !(window.BAILTE && BAILTE[S.c])) return goStart();
+  useCounty(S.c);
+  if (S.n >= N) return goStart();
   S.day = today(); save();                       // the attempt counts from the moment it starts
-  ORD = order(); todayStart = S.n;
+  todayStart = S.n;
   _gx();
   const w = rnd(''); preloadFor(w);              // unlock audio inside the tap (iPhone)
   show('game-screen');
@@ -289,8 +345,8 @@ function startAttempt() {
 }
 
 function nextWord(w) {
-  const k = S.n, [ga, en] = nameAt(k);
-  document.getElementById('count').textContent = 'Baile ' + fmtN(k + 1) + ' / ' + fmtN(N) + ' · inniu: ' + (k - todayStart);
+  const k = S.n, r = C.t[ORD[k]], ga = r[0], en = r[1];
+  document.getElementById('count').textContent = C.ga + ' · baile ' + fmtN(k + 1) + ' / ' + fmtN(N) + ' · inniu: ' + (k - todayStart);
   document.getElementById('tname').innerHTML = ga + (en && en !== ga ? ' <small>(' + en + ')</small>' : '');
   curWord = w; playWord(w);
   const correct = DICT[w][0], wrong = DICT[rnd(w)][0], opts = Math.random() < .5 ? [correct, wrong] : [wrong, correct];
@@ -312,7 +368,7 @@ function pick(i) {
   if (i !== correctIdx) return miss(i);
   locked = true; cancelAnimationFrame(raf);
   if (_ca) { _ca.pause(); _ca = null; }
-  const k = S.n, ti = ORD[k];
+  const ti = ORD[S.n];
   S.n++; save();                                  // saved straight away
   playOk();
   document.getElementById('ch' + i).className = 'choice-btn ok';
@@ -339,7 +395,7 @@ function miss(i) {
   setTimeout(() => endAttempt(i >= 0 ? 'wrong' : 'time'), 1100);
 }
 
-function stopForToday() { if (locked && screen !== 'game-screen') return; locked = true; cancelAnimationFrame(raf); if (_ca) { _ca.pause(); _ca = null; } endAttempt('stop'); }
+function stopForToday() { if (screen !== 'game-screen') return; locked = true; cancelAnimationFrame(raf); if (_ca) { _ca.pause(); _ca = null; } endAttempt('stop'); }
 
 function endAttempt(why) {
   cancelAnimationFrame(raf);
@@ -348,13 +404,14 @@ function endAttempt(why) {
     wrong: 'Freagra mícheart: <b>' + curWord + '</b> = ' + DICT[curWord][0] + '.',
     time: 'Am caite: <b>' + curWord + '</b> = ' + DICT[curWord][0] + '.',
     stop: 'Sábháilte.',
-    win: 'Gach baile fearainn i gContae Cheatharlach líonta!'
+    win: 'Gach baile fearainn i gContae ' + CONTAETHA[C.ga].gen + ' líonta!'
   };
-  document.getElementById('end-title').textContent = why === 'win' ? 'Ceatharlach críochnaithe!' : 'Sin é go dtí amárach';
+  document.getElementById('end-title').textContent = why === 'win' ? C.ga + ' críochnaithe!' : 'Sin é go dtí amárach';
   document.getElementById('end-why').innerHTML = msgs[why] + (why !== 'win' && TEST ? '<br><span style="color:#e07b00">Mód tástála: is féidir leat imirt arís.</span>' : '');
-  const m = document.getElementById('end-map'); drawMap(m); paint(m, S.n, why === 'win' ? -1 : S.n, why === 'stop' ? 'n' : 'x');
+  const m = document.getElementById('end-map'); m.style.aspectRatio = C.W + ' / ' + C.H;
+  drawMap(m); paint(m, S.n, why === 'win' ? -1 : S.n, why === 'stop' ? 'n' : 'x');
   if (why === 'win') m.querySelectorAll('path').forEach(p => p.setAttribute('class', 'd'));
-  document.getElementById('end-num').innerHTML = progHtml(S.n);
+  document.getElementById('end-num').innerHTML = progHtml(S.n, N);
   document.getElementById('end-bar').style.width = (S.n / N * 100) + '%';
   document.getElementById('end-today').textContent = 'Inniu: ' + got + ' baile fearainn' + (why === 'win' ? '' : ' · Fágtha: ' + fmtN(N - S.n));
   if (why === 'win') playVictory();
@@ -372,8 +429,8 @@ function loadCode() {
     const s = decodeURIComponent(escape(atob(m[1])));
     if (chk(s) !== m[2]) throw 0;
     const [c, d, n, day, f] = s.split('~');
-    if (!/^(thuaidh|dheas)$/.test(d) || !(+n >= 0 && +n <= N)) throw 0;
-    S = { c, d, n: +n, day, f: f ? f.split('|') : [] }; save();
+    if (!CONTAETHA[c] || !/^(thuaidh|dheas)$/.test(d) || !(+n >= 0 && +n <= total(c))) throw 0;
+    S = { c, d, n: +n, day, f: f ? f.split('|').filter(x => CONTAETHA[x]) : [] }; save();
     note.style.color = '#2a9d47'; note.textContent = 'Lódáilte!'; goStart();
   } catch (e) { note.style.color = '#e94560'; note.textContent = 'Níl an cód sin ceart.'; }
 }
@@ -384,7 +441,7 @@ document.addEventListener('keydown', e => {
   if (screen === 'game-screen') {
     if (e.key === 'ArrowUp' || e.key === '1') { e.preventDefault(); pick(0); }
     if (e.key === 'ArrowDown' || e.key === '2') { e.preventDefault(); pick(1); }
-  } else if (screen === 'start-screen' && e.key === 'Enter' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); startAttempt(); }
+  } else if (screen === 'start-screen' && e.key === 'Enter' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); if (!document.getElementById('go-btn').disabled) startAttempt(); }
   else if (screen === 'end-screen' && e.key === 'Enter') { e.preventDefault(); goStart(); }
 });
 window.addEventListener('resize', () => { if (screen === 'game-screen' && S.n < N) zoomTo(ORD[S.n], true); });

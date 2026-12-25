@@ -96,11 +96,11 @@
 <div id="start-screen" class="screen">
   <h1>Gach Lá</h1>
   <div class="date" id="today-lbl"></div>
-  <p class="rules">Cúig nóiméad. Oiread pointí agus is féidir.<br>Focail nua gach lá, iarracht amháin ar gach leibhéal.</p>
-  <p class="en-help">Five minutes to score as many points as you can. New words every day, the same for everyone, and one go at each level per day. <b>Bronze:</b> pick the English meaning, 5 seconds, 5 to 1 points. <b>Silver:</b> pick it within 3 seconds, 5, 3 or 1 points. <b>Gold:</b> type the English meaning yourself within 5 seconds, 5 to 1 points; small typos are forgiven.</p>
+  <p class="rules">Trí nóiméad. Oiread pointí agus is féidir.<br>Focail nua gach lá. Leibhéal amháin in aghaidh an lae.<br><span style="color:#e94560">Freagra mícheart ar Chré-umha nó ar Airgead: caillfidh tú pointí.</span></p>
+  <p class="en-help">Three minutes to score as many points as you can. New words every day, the same for everyone, and you can play one level a day. <b>Bronze:</b> pick the English meaning, 5 seconds, 5 to 1 points; a wrong answer loses the same, so a wrong answer in the 1st second costs 5. <b>Silver:</b> pick it within 3 seconds, 5, 3 or 1 points, and wrong answers lose 5, 3 or 1. Running out of time scores 0. <b>Gold:</b> type the English meaning yourself within 5 seconds, 5 to 1 points; small typos are forgiven.</p>
   <div class="levels">
-    <button class="lvl" data-l="cre" style="--c:#b26b2b" onclick="startLevel('cre')"><span class="medal">3</span><span><span class="t">Cré-umha</span><span class="d" style="display:block">Roghnaigh an Béarla · 5 soicind · 5 go 1 pointe</span></span><span class="s" id="s-cre"></span></button>
-    <button class="lvl" data-l="air" style="--c:#7d8a96" onclick="startLevel('air')"><span class="medal">2</span><span><span class="t">Airgead</span><span class="d" style="display:block">Roghnaigh an Béarla · 3 soicind · 5, 3 nó 1</span></span><span class="s" id="s-air"></span></button>
+    <button class="lvl" data-l="cre" style="--c:#b26b2b" onclick="startLevel('cre')"><span class="medal">3</span><span><span class="t">Cré-umha</span><span class="d" style="display:block">Roghnaigh an Béarla · 5 soicind · ±5 go ±1</span></span><span class="s" id="s-cre"></span></button>
+    <button class="lvl" data-l="air" style="--c:#7d8a96" onclick="startLevel('air')"><span class="medal">2</span><span><span class="t">Airgead</span><span class="d" style="display:block">Roghnaigh an Béarla · 3 soicind · ±5, ±3, ±1</span></span><span class="s" id="s-air"></span></button>
     <button class="lvl" data-l="or" style="--c:#c99700" onclick="startLevel('or')"><span class="medal">1</span><span><span class="t">Ór</span><span class="d" style="display:block">Clóscríobh an Béarla · 5 soicind · 5 go 1 pointe</span></span><span class="s" id="s-or"></span></button>
   </div>
   <div class="lbl">Canúint</div>
@@ -137,11 +137,11 @@
 <script src="focloir.js"></script>
 <script>
 /* ══════════ Gach Lá ══════════
-   Five minutes, as many points as possible. The words come from focloir.js in an order fixed by the date,
+   Three minutes, as many points as possible. One level a day. The words come from focloir.js in an order fixed by the date,
    so everyone gets the same words on the same day (each level has its own order), and each level can be played once a day.
    Add ?tastail=1 to the address to play again while testing. */
-const GAME_MS = 5 * 60 * 1000;
-const TEST = /[?&]tastail=1(&|$)/.test(location.search);
+const GAME_MS = 3 * 60 * 1000;
+const TEST = window.GACH_LA_TEST === true;   // gach-la-tastail.html sets this: no daily limit, results kept separately
 const LEVELS = {
   cre: { ga: 'Cré-umha', col: '#b26b2b', ms: 5000, pts: [5, 4, 3, 2, 1], typed: false },   // as Dhá Theanga
   air: { ga: 'Airgead',  col: '#7d8a96', ms: 3000, pts: [5, 3, 1],       typed: false },
@@ -168,7 +168,7 @@ function dailyOrder(level) { const r = seedOf('gach-la|' + TODAY + '|' + level),
 
 /* ── saved results ── */
 // { days: { 'YYYY-MM-DD': { cre: {s, c}, air: {...}, or: {...} } }, best: { cre, air, or } }
-const LS = 'gach_la';
+const LS = TEST ? 'gach_la_tastail' : 'gach_la';
 let SAVE = (() => { try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.days) return s; } catch (e) {} return { days: {}, best: {} }; })();
 function store() { try { localStorage.setItem(LS, JSON.stringify(SAVE)); } catch (e) {} }
 function streak() { let n = 0; const d = new Date(now); if (!SAVE.days[TODAY]) d.setDate(d.getDate() - 1); for (;;) { const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if (SAVE.days[k] && Object.keys(SAVE.days[k]).length) { n++; d.setDate(d.getDate() - 1); } else break; } return n; }
@@ -196,16 +196,16 @@ function playEnd(){_pt(523,.55,'sine',.22,0);_pt(659,.55,'sine',.22,.18);_pt(784
 /* ── screens ── */
 function show(id) { ['start-screen', 'game-screen', 'end-screen'].forEach(s => document.getElementById(s).style.display = s === id ? 'block' : 'none'); }
 function goStart() {
-  const day = SAVE.days[TODAY] || {};
+  const day = SAVE.days[TODAY] || {}, played = Object.keys(day).length > 0;   // one level a day
   Object.keys(LEVELS).forEach(l => {
     const r = day[l], b = SAVE.best[l], el = document.getElementById('s-' + l), btn = document.querySelector('.lvl[data-l="' + l + '"]');
     el.innerHTML = r ? 'Inniu<b>' + r.s + '</b>' : b ? 'Is fearr<b>' + b + '</b>' : '';
-    btn.classList.toggle('done', !!r && !TEST);
+    btn.classList.toggle('done', played && !TEST);
   });
   let c = 'C'; try { c = localStorage.getItem('freamh_canuint') || 'C'; } catch (e) {}
   document.querySelectorAll('.can button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
   const st = streak();
-  document.getElementById('streak').textContent = (st > 1 ? '🔥 ' + st + ' lá as a chéile' : '') + (TEST ? (st > 1 ? ' · ' : '') + 'Mód tástála' : '');
+  document.getElementById('streak').innerHTML = (played && !TEST ? 'D’imir tú <b>' + Object.keys(day).map(l => LEVELS[l].ga).join(', ') + '</b> inniu. Focail nua amárach!<br>' : '') + (st > 1 ? '🔥 ' + st + ' lá as a chéile' : '') + (TEST ? (st > 1 ? ' · ' : '') + 'Leagan tástála: gan teorainn laethúil' : '');
   show('start-screen');
 }
 
@@ -215,7 +215,7 @@ let gameStart = 0, wordStart = 0, live = false, raf = 0, ended = false;
 
 function startLevel(k) {
   const day = SAVE.days[TODAY] || {};
-  if (day[k] && !TEST) return;
+  if (Object.keys(day).length && !TEST) return;   // one level a day
   LK = k; L = LEVELS[k]; const d = dailyOrder(k); order = d.words; rnd = d.r; wi = 0;
   score = 0; right = 0; seen = 0; ended = false;
   document.getElementById('hud-lvl').textContent = L.ga; document.getElementById('hud-lvl').style.color = L.col;
@@ -298,15 +298,16 @@ function submitTyped() {
 function result(ok, j, why) {
   live = false;
   if (_ca) { _ca.pause(); _ca = null; }
-  const p = ok ? pointsNow() : 0;
+  // right: + points by speed. Wrong pick on Cré-umha / Airgead: minus the same points, so fast guessing doesn't pay. Time running out: 0.
+  const p = ok ? pointsNow() : (!L.typed && !why ? -pointsNow() : 0);
   if (L.typed) document.getElementById('typed').readOnly = true; else [0, 1].forEach(i => document.getElementById('ch' + i).disabled = true);
   if (!ok && !L.typed && why) document.getElementById('ch' + correctIdx).className = 'choice-btn reveal';
   document.getElementById('card').className = 'card ' + (ok ? 'ok' : 'bad');
   const fb = document.getElementById('fb'), def = DICT[cur][0];
   if (ok) { score += p; right++; playOk(); fb.innerHTML = L.typed ? (j.exact ? '✓ ' : '✓ ceartaithe go <b>' + j.s + '</b> · ') + '<span style="color:#888">' + def + '</span>' : ''; }
-  else { playNo(); fb.innerHTML = (why ? why + ' · ' : '') + '<b>' + cur + '</b> = ' + def; }
-  document.getElementById('score').textContent = score;
-  const pe = document.getElementById('pts'); pe.textContent = ok ? '+' + p : '✗'; pe.style.color = ok ? '#2a9d47' : '#e94560'; pe.style.opacity = '1';
+  else { score += p; playNo(); fb.innerHTML = (why ? why + ' · ' : '') + '<b>' + cur + '</b> = ' + def; }
+  document.getElementById('score').textContent = score < 0 ? '−' + (-score) : score;
+  const pe = document.getElementById('pts'); pe.textContent = ok ? '+' + p : p < 0 ? '−' + (-p) : '✗'; pe.style.color = ok ? '#2a9d47' : '#e94560'; pe.style.opacity = '1';
   setTimeout(() => pe.style.opacity = '0', 500);
   SAVE.days[TODAY][LK] = { s: score, c: right }; store();
   setTimeout(nextWord, ok ? (L.typed && !j.exact ? 1100 : 550) : (L.typed ? 2000 : 1300));
@@ -317,11 +318,12 @@ function endGame() {
   if (_ca) { _ca.pause(); _ca = null; }
   document.getElementById('typed').blur();
   SAVE.days[TODAY][LK] = { s: score, c: right };
-  const prevBest = SAVE.best[LK] || 0, nb = score > prevBest; if (nb) SAVE.best[LK] = score; store();
+  const prevBest = SAVE.best[LK], nb = prevBest === undefined || score > prevBest; if (nb) SAVE.best[LK] = score; store();
   playEnd();
   document.getElementById('end-lvl').textContent = L.ga; document.getElementById('end-lvl').style.color = L.col;
-  document.getElementById('final').textContent = score;
-  document.getElementById('end-extra').innerHTML = right + ' ceart as ' + seen + (nb ? '<br>🏆 Do scór is fearr ar ' + L.ga + '!' : prevBest ? '<br>Is fearr go dtí seo: ' + prevBest : '') + '<br>' + (TEST ? 'Mód tástála' : 'Focail nua amárach!');
+  document.getElementById('final').textContent = score < 0 ? '−' + (-score) : score;
+  document.getElementById('final').style.color = score < 0 ? '#e94560' : '#2a9d47';
+  document.getElementById('end-extra').innerHTML = right + ' ceart as ' + seen + (nb && score > 0 ? '<br>🏆 Do scór is fearr ar ' + L.ga + '!' : prevBest !== undefined && !nb ? '<br>Is fearr go dtí seo: ' + prevBest : '') + '<br>' + (TEST ? 'Mód tástála' : 'Focail nua amárach!');
   show('end-screen');
 }
 function copyResult() {

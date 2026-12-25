@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ga">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Gach Lá</title>
+<script>
+// Fréamh dialect choice, set on the hub: C = Connacht (default), U = Ulaidh, M = Mumhain.
+// Swaps the teanglann.ie recording to the chosen dialect; falls back to Connacht if a word has no recording.
+(function(){
+  var d='C';try{d=localStorage.getItem('freamh_canuint')||'C';}catch(e){}
+  if(!/^[CUM]$/.test(d))d='C';
+  window.FREAMH_CANUINT=d;
+  if(d==='C')return;
+  var A=window.Audio;
+  var W=function(src){
+    var s=src==null?src:String(src), hit=s&&s.indexOf('/CanC/')>=0;
+    var a=new A(hit?s.replace('/CanC/','/Can'+d+'/'):src);
+    if(hit){
+      var want=false,p=a.play.bind(a);
+      a.play=function(){want=true;return p();};
+      a.addEventListener('error',function(){if(a._fb)return;a._fb=1;a.src=s;a.load();if(want)p().catch(function(){});});
+    }
+    return a;
+  };
+  W.prototype=A.prototype;window.Audio=W;
+  var L={U:'Fuaim Uladh',M:'Fuaim na Mumhan'};
+  document.addEventListener('DOMContentLoaded',function(){
+    var t=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+    while((n=t.nextNode()))if(n.nodeValue.indexOf('Fuaim Chonnacht')>=0)n.nodeValue=n.nodeValue.replace(/Fuaim Chonnacht/g,L[d]);
+  });
+})();
+</script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f5f5f0; color: #1a1a2e; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; }
+  .screen { display: none; text-align: center; padding: 1.4rem 1rem 1.4rem; max-width: 540px; width: 100%; }
+  h1 { font-size: 2.3rem; color: #e94560; margin-bottom: .2rem; }
+  .date { color: #888; font-size: .95rem; margin-bottom: .9rem; }
+  .rules { color: #555; font-size: .9rem; line-height: 1.6; margin-bottom: .9rem; }
+  .lbl { color: #888; font-size: .82rem; margin: .7rem 0 .35rem; }
+  .can { display: flex; gap: .45rem; justify-content: center; }
+  .can button { flex: 1; max-width: 130px; padding: .55rem .4rem; border: 2px solid #e94560; border-radius: 10px; background: #fff; color: #e94560; font-weight: bold; font-size: .95rem; cursor: pointer; }
+  .can button.on { background: #e94560; color: #fff; }
+
+  /* the three levels */
+  .levels { display: flex; flex-direction: column; gap: .6rem; margin-top: .3rem; }
+  .lvl { display: flex; align-items: center; gap: .8rem; width: 100%; background: #fff; border: 2.5px solid var(--c); border-radius: 14px; padding: .8rem 1rem; cursor: pointer; text-align: left; font-family: inherit; color: #1a1a2e; }
+  .lvl .medal { width: 42px; height: 42px; border-radius: 50%; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; flex-shrink: 0; }
+  .lvl .t { font-weight: bold; font-size: 1.1rem; color: var(--c); }
+  .lvl .d { font-size: .82rem; color: #777; margin-top: 2px; }
+  .lvl .s { margin-left: auto; text-align: right; font-size: .8rem; color: #888; white-space: nowrap; }
+  .lvl .s b { display: block; font-size: 1.25rem; color: #1a1a2e; }
+  .lvl.done { cursor: default; opacity: .85; }
+  .streak { color: #e07b00; font-size: .9rem; margin-top: .9rem; min-height: 1.2em; }
+
+  /* game */
+  #hud { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .5rem; }
+  #hud-lvl { font-weight: bold; font-size: .9rem; }
+  #clock { font-size: 1.3rem; font-weight: bold; font-variant-numeric: tabular-nums; }
+  #clock.low { color: #c0392b; }
+  #score { font-size: 1.3rem; font-weight: bold; color: #2a9d47; font-variant-numeric: tabular-nums; }
+  #segs { display: flex; gap: 3px; height: 8px; margin-bottom: .8rem; }
+  #segs .seg { flex: 1; background: #e3e3dc; border-radius: 2px; overflow: hidden; }
+  #segs .seg > i { display: block; height: 100%; width: 100%; }
+  .card { background: #fff; border-radius: 16px; padding: 1.2rem 1rem; min-height: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 2px 16px rgba(0,0,0,.08); margin-bottom: .7rem; transition: background .15s; }
+  .card.ok { background: #d4edda; } .card.bad { background: #f8d7da; }
+  #word { font-size: 2.2rem; font-weight: bold; letter-spacing: .02em; }
+  #sound { font-size: .8rem; color: #888; cursor: pointer; margin-top: .3rem; user-select: none; }
+  .choices { display: flex; flex-direction: column; gap: .55rem; }
+  .choice-btn { width: 100%; padding: .9rem 1.1rem; border: 2px solid #ddd; border-radius: 12px; background: #fff; color: #1a1a2e; font-size: 1.02rem; cursor: pointer; text-align: left; line-height: 1.35; touch-action: manipulation; font-family: inherit; }
+  @media (hover:hover){ .choice-btn:hover:not(:disabled) { border-color: #bbb; } }
+  .choice-btn.ok { border-color: #2a9d47; background: #d4edda; color: #1a5c2e; font-weight: bold; }
+  .choice-btn.bad { border-color: #e94560; background: #f8d7da; color: #7b1a28; }
+  .choice-btn.reveal { border-color: #2a9d47; background: #d4edda; color: #1a5c2e; }
+  #typed-wrap { display: flex; gap: .5rem; }
+  #typed { flex: 1; min-width: 0; padding: .85rem 1rem; border: 2px solid #ddd; border-radius: 12px; font-size: 1.1rem; font-family: inherit; outline: none; }
+  #typed:focus { border-color: #1565c0; }
+  #send { background: #1a1a2e; color: #fff; border: none; border-radius: 12px; padding: 0 1.2rem; font-size: 1rem; font-weight: bold; cursor: pointer; }
+  #fb { min-height: 2.6em; font-size: .95rem; margin-top: .6rem; line-height: 1.35; }
+  #pts { font-size: 1.3rem; font-weight: bold; height: 1.6rem; opacity: 0; transition: opacity .25s; }
+  .hint { color: #aaa; font-size: .74rem; margin-top: .4rem; }
+
+  /* end */
+  #final { font-size: 4.2rem; font-weight: bold; color: #2a9d47; line-height: 1; margin: .5rem 0 .2rem; }
+  .big-btn { background: #e94560; color: #fff; border: none; border-radius: 12px; padding: .9rem 2rem; font-size: 1.05rem; font-weight: bold; cursor: pointer; margin: .8rem .25rem 0; }
+  .ghost-btn { background: transparent; color: #888; border: 1.5px solid #ddd; border-radius: 12px; padding: .8rem 1.5rem; font-size: 1rem; cursor: pointer; margin: .8rem .25rem 0; }
+  #end-extra { color: #777; font-size: .9rem; line-height: 1.7; margin-top: .4rem; }
+</style>
+<script src="bearla.js"></script>
+<style>.en-help{display:none;color:#888;font-size:.85rem;line-height:1.6;margin:.2rem auto .8rem;max-width:440px;font-style:italic;}html.bearla .en-help{display:block;}.en-help b{font-style:normal;}</style>
+</head>
+<body>
+
+<div id="start-screen" class="screen">
+  <h1>Gach Lá</h1>
+  <div class="date" id="today-lbl"></div>
+  <p class="rules">Cúig nóiméad. Oiread pointí agus is féidir.<br>Focail nua gach lá, iarracht amháin ar gach leibhéal.</p>
+  <p class="en-help">Five minutes to score as many points as you can. New words every day, the same for everyone, and one go at each level per day. <b>Bronze:</b> pick the English meaning, 5 seconds, 5 to 1 points. <b>Silver:</b> pick it within 3 seconds, 5, 3 or 1 points. <b>Gold:</b> type the English meaning yourself within 5 seconds, 5 to 1 points; small typos are forgiven.</p>
+  <div class="levels">
+    <button class="lvl" data-l="cre" style="--c:#b26b2b" onclick="startLevel('cre')"><span class="medal">3</span><span><span class="t">Cré-umha</span><span class="d" style="display:block">Roghnaigh an Béarla · 5 soicind · 5 go 1 pointe</span></span><span class="s" id="s-cre"></span></button>
+    <button class="lvl" data-l="air" style="--c:#7d8a96" onclick="startLevel('air')"><span class="medal">2</span><span><span class="t">Airgead</span><span class="d" style="display:block">Roghnaigh an Béarla · 3 soicind · 5, 3 nó 1</span></span><span class="s" id="s-air"></span></button>
+    <button class="lvl" data-l="or" style="--c:#c99700" onclick="startLevel('or')"><span class="medal">1</span><span><span class="t">Ór</span><span class="d" style="display:block">Clóscríobh an Béarla · 5 soicind · 5 go 1 pointe</span></span><span class="s" id="s-or"></span></button>
+  </div>
+  <div class="lbl">Canúint</div>
+  <div class="can"><button data-c="C" onclick="setCan('C')">Connacht</button><button data-c="U" onclick="setCan('U')">Ulaidh</button><button data-c="M" onclick="setCan('M')">Mumhain</button></div>
+  <div class="streak" id="streak"></div>
+</div>
+
+<div id="game-screen" class="screen">
+  <div id="hud"><span id="hud-lvl"></span><span id="clock">5:00</span><span id="score">0</span></div>
+  <div id="segs"></div>
+  <div class="card" id="card"><div id="word"></div><div id="sound" onclick="replay()">🔊 Fuaim Chonnacht</div></div>
+  <div class="choices" id="choices">
+    <button class="choice-btn" id="ch0" onpointerdown="event.preventDefault();pick(0)" onclick="pick(0)"></button>
+    <button class="choice-btn" id="ch1" onpointerdown="event.preventDefault();pick(1)" onclick="pick(1)"></button>
+  </div>
+  <div id="typed-wrap" style="display:none">
+    <input id="typed" type="text" autocomplete="off" autocapitalize="off" autocorrect="on" spellcheck="false" placeholder="i mBéarla…" enterkeyhint="go">
+    <button id="send" onpointerdown="event.preventDefault();submitTyped()">✓</button>
+  </div>
+  <div id="pts"></div>
+  <div id="fb"></div>
+  <p class="hint" id="hint"></p>
+</div>
+
+<div id="end-screen" class="screen">
+  <h1 id="end-title">Am istigh!</h1>
+  <div id="end-lvl" style="font-weight:bold"></div>
+  <div id="final">0</div>
+  <div style="color:#888">pointe</div>
+  <div id="end-extra"></div>
+  <button class="big-btn" onclick="copyResult()" id="copy-btn">Cóipeáil an toradh</button><button class="ghost-btn" onclick="goStart()">Ar ais</button>
+</div>
+
+<script src="focloir.js"></script>
+<script>
+/* ══════════ Gach Lá ══════════
+   Five minutes, as many points as possible. The words come from focloir.js in an order fixed by the date,
+   so everyone gets the same words on the same day (each level has its own order), and each level can be played once a day.
+   Add ?tastail=1 to the address to play again while testing. */
+const GAME_MS = 5 * 60 * 1000;
+const TEST = /[?&]tastail=1(&|$)/.test(location.search);
+const LEVELS = {
+  cre: { ga: 'Cré-umha', col: '#b26b2b', ms: 5000, pts: [5, 4, 3, 2, 1], typed: false },   // as Dhá Theanga
+  air: { ga: 'Airgead',  col: '#7d8a96', ms: 3000, pts: [5, 3, 1],       typed: false },
+  or:  { ga: 'Ór',       col: '#c99700', ms: 5000, pts: [5, 4, 3, 2, 1], typed: true }
+};
+const SEG5 = ['#e94560', '#e8622c', '#e07b00', '#2a9d47', '#1b6e33'], SEG3 = ['#e94560', '#e07b00', '#1b6e33'];
+const MONTHS = ['Eanáir','Feabhra','Márta','Aibreán','Bealtaine','Meitheamh','Iúil','Lúnasa','Meán Fómhair','Deireadh Fómhair','Samhain','Nollaig'];
+
+/* ── words ── */
+// Parts of a meaning a player could type: split on , and ; then drop brackets, "to", articles and stray punctuation
+function senses(def) {
+  return def.split(/[;,]/).map(s => s.replace(/\([^)]*\)/g, ' ').replace(/[“”"'.!?]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+    .replace(/^(to|a|an|the) /, '').trim()).filter(Boolean);
+}
+const ALL = Object.keys(DICT);
+const POOL_PICK = ALL.filter(w => DICT[w][0].length <= 48);
+const POOL_TYPE = POOL_PICK.filter(w => senses(DICT[w][0]).some(s => s.split(' ').length <= 2 && s.length >= 2));   // at least one short meaning to type
+
+/* ── the day ── */
+const now = new Date(), TODAY = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+document.getElementById('today-lbl').textContent = now.getDate() + ' ' + MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+function seedOf(s) { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function dailyOrder(level) { const r = seedOf('gach-la|' + TODAY + '|' + level), a = (LEVELS[level].typed ? POOL_TYPE : POOL_PICK).slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return { words: a, r }; }
+
+/* ── saved results ── */
+// { days: { 'YYYY-MM-DD': { cre: {s, c}, air: {...}, or: {...} } }, best: { cre, air, or } }
+const LS = 'gach_la';
+let SAVE = (() => { try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.days) return s; } catch (e) {} return { days: {}, best: {} }; })();
+function store() { try { localStorage.setItem(LS, JSON.stringify(SAVE)); } catch (e) {} }
+function streak() { let n = 0; const d = new Date(now); if (!SAVE.days[TODAY]) d.setDate(d.getDate() - 1); for (;;) { const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if (SAVE.days[k] && Object.keys(SAVE.days[k]).length) { n++; d.setDate(d.getDate() - 1); } else break; } return n; }
+
+/* ── dialect: the same setting as the hub ── */
+function setCan(c) { try { localStorage.setItem('freamh_canuint', c); } catch (e) {} location.reload(); }
+
+/* ── audio ── */
+let _ca = null, _na = null, _nw = null;
+function aurl(w) { return 'https://www.teanglann.ie/CanC/' + encodeURIComponent(w) + '.mp3'; }
+function preloadFor(w) { if (_na) { _na.pause(); _na = null; } const a = new Audio(aurl(w)); a.onerror = function(){}; a.muted = true; a.play().catch(function(){}); _na = a; _nw = w; }
+function playWord(w) {
+  if (_ca) { _ca.pause(); _ca = null; }
+  if (_na && _nw === w) { const a = _na; _na = null; _nw = null; a.muted = false; a.currentTime = 0; a.play().catch(function(){}); _ca = a; return; }
+  const a = new Audio(aurl(w)); a.onerror = function(){}; a.play().catch(function(){}); _ca = a;
+}
+function replay() { if (cur && live) playWord(cur); }
+let _sfx = null;
+function _gx(){if(!_sfx)_sfx=new(window.AudioContext||window.webkitAudioContext)();if(_sfx.state!=='running')_sfx.resume();return _sfx;}
+function _pt(f,d,t,g,dl){try{const c=_gx(),o=c.createOscillator(),gn=c.createGain(),t0=c.currentTime+0.03+dl;o.connect(gn);gn.connect(c.destination);o.type=t;o.frequency.setValueAtTime(f,t0);gn.gain.setValueAtTime(g,t0);gn.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.start(t0);o.stop(t0+d);}catch(e){}}
+function playOk(){_pt(523,.55,'sine',.22,0);_pt(659,.65,'sine',.2,.12);}
+function playNo(){_pt(220,.45,'sawtooth',.18,0);_pt(150,.5,'sawtooth',.14,.08);}
+function playEnd(){_pt(523,.55,'sine',.22,0);_pt(659,.55,'sine',.22,.18);_pt(784,.6,'sine',.22,.36);_pt(1047,.8,'sine',.22,.6);}
+
+/* ── screens ── */
+function show(id) { ['start-screen', 'game-screen', 'end-screen'].forEach(s => document.getElementById(s).style.display = s === id ? 'block' : 'none'); }
+function goStart() {
+  const day = SAVE.days[TODAY] || {};
+  Object.keys(LEVELS).forEach(l => {
+    const r = day[l], b = SAVE.best[l], el = document.getElementById('s-' + l), btn = document.querySelector('.lvl[data-l="' + l + '"]');
+    el.innerHTML = r ? 'Inniu<b>' + r.s + '</b>' : b ? 'Is fearr<b>' + b + '</b>' : '';
+    btn.classList.toggle('done', !!r && !TEST);
+  });
+  let c = 'C'; try { c = localStorage.getItem('freamh_canuint') || 'C'; } catch (e) {}
+  document.querySelectorAll('.can button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+  const st = streak();
+  document.getElementById('streak').textContent = (st > 1 ? '🔥 ' + st + ' lá as a chéile' : '') + (TEST ? (st > 1 ? ' · ' : '') + 'Mód tástála' : '');
+  show('start-screen');
+}
+
+/* ── game ── */
+let L = null, LK = '', order = [], wi = 0, rnd = Math.random, cur = '', correctIdx = 0, score = 0, right = 0, seen = 0;
+let gameStart = 0, wordStart = 0, live = false, raf = 0, ended = false;
+
+function startLevel(k) {
+  const day = SAVE.days[TODAY] || {};
+  if (day[k] && !TEST) return;
+  LK = k; L = LEVELS[k]; const d = dailyOrder(k); order = d.words; rnd = d.r; wi = 0;
+  score = 0; right = 0; seen = 0; ended = false;
+  document.getElementById('hud-lvl').textContent = L.ga; document.getElementById('hud-lvl').style.color = L.col;
+  document.getElementById('score').textContent = '0';
+  document.getElementById('choices').style.display = L.typed ? 'none' : 'flex';
+  document.getElementById('typed-wrap').style.display = L.typed ? 'flex' : 'none';
+  document.getElementById('hint').textContent = L.typed ? 'Enter = seol · glactar le mionbhotúin litrithe' : '↑ / 1 = barr · ↓ / 2 = bun';
+  const cols = L.pts.length === 3 ? SEG3 : SEG5;
+  document.getElementById('segs').innerHTML = cols.map(c => '<div class="seg"><i style="background:' + c + '"></i></div>').join('');
+  // the attempt counts from the start, so leaving half way still uses today's go
+  SAVE.days[TODAY] = SAVE.days[TODAY] || {}; if (!SAVE.days[TODAY][k]) SAVE.days[TODAY][k] = { s: 0, c: 0 }; store();
+  _gx();
+  show('game-screen');
+  if (L.typed) document.getElementById('typed').focus();
+  gameStart = performance.now();
+  nextWord();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+}
+
+function nextWord() {
+  if (ended) return;
+  cur = order[wi++ % order.length]; seen++;
+  const def = DICT[cur][0];
+  document.getElementById('word').textContent = cur;
+  document.getElementById('card').className = 'card';
+  document.getElementById('fb').textContent = '';
+  if (L.typed) {
+    const t = document.getElementById('typed'); t.value = ''; t.readOnly = false; t.focus();
+  } else {
+    let wrong = def; for (let i = 0; i < 40 && (wrong === def || senses(wrong).some(s => senses(def).includes(s))); i++) wrong = DICT[POOL_PICK[Math.floor(rnd() * POOL_PICK.length)]][0];
+    const opts = rnd() < .5 ? [def, wrong] : [wrong, def];
+    correctIdx = opts.indexOf(def);
+    [0, 1].forEach(i => { const b = document.getElementById('ch' + i); b.textContent = opts[i]; b.className = 'choice-btn'; b.disabled = false; });
+  }
+  playWord(cur);
+  preloadFor(order[wi % order.length]);
+  wordStart = performance.now(); live = true;
+}
+
+function pointsNow() { const el = performance.now() - wordStart, i = Math.floor(el / (L.ms / L.pts.length)); return L.pts[Math.min(i, L.pts.length - 1)]; }
+
+function tick(t) {
+  if (ended) return;
+  const left = GAME_MS - (t - gameStart), ck = document.getElementById('clock');
+  ck.textContent = fmtClock(left); ck.className = left <= 20000 ? 'low' : '';
+  if (left <= 0) return endGame();
+  if (live) {
+    const rem = L.ms - (t - wordStart), step = L.ms / L.pts.length;
+    document.querySelectorAll('#segs .seg > i').forEach((f, i) => { f.style.width = (Math.max(0, Math.min(1, (rem - i * step) / step)) * 100) + '%'; });
+    if (rem <= 0) result(false, null, 'Am caite');
+  }
+  raf = requestAnimationFrame(tick);
+}
+function fmtClock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+function pick(i) {
+  if (!live || L.typed) return;
+  if (i === correctIdx) { document.getElementById('ch' + i).className = 'choice-btn ok'; result(true); }
+  else { document.getElementById('ch' + i).className = 'choice-btn bad'; document.getElementById('ch' + correctIdx).className = 'choice-btn reveal'; result(false); }
+}
+
+/* ── Gold: typed answers, with forgiving matching ("autocorrect") ── */
+function lev(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+function allowed(len) { return len <= 3 ? 0 : len <= 6 ? 1 : 2; }
+function judge(typed, def) {
+  const t = senses(typed)[0] || ''; if (!t) return null;
+  const opts = senses(def), plain = s => s.replace(/s$/, '');
+  for (const s of opts) if (s === t || plain(s) === plain(t)) return { s, exact: true };
+  let best = null, bd = 9;
+  for (const s of opts) { const d = lev(t, s); if (d < bd) { bd = d; best = s; } }
+  return best && bd <= allowed(best.length) ? { s: best, exact: false } : null;
+}
+function submitTyped() {
+  if (!live || !L.typed) return;
+  const v = document.getElementById('typed').value.trim(); if (!v) return;
+  const j = judge(v, DICT[cur][0]);
+  if (j) result(true, j); else result(false);
+}
+
+function result(ok, j, why) {
+  live = false;
+  if (_ca) { _ca.pause(); _ca = null; }
+  const p = ok ? pointsNow() : 0;
+  if (L.typed) document.getElementById('typed').readOnly = true; else [0, 1].forEach(i => document.getElementById('ch' + i).disabled = true);
+  if (!ok && !L.typed && why) document.getElementById('ch' + correctIdx).className = 'choice-btn reveal';
+  document.getElementById('card').className = 'card ' + (ok ? 'ok' : 'bad');
+  const fb = document.getElementById('fb'), def = DICT[cur][0];
+  if (ok) { score += p; right++; playOk(); fb.innerHTML = L.typed ? (j.exact ? '✓ ' : '✓ ceartaithe go <b>' + j.s + '</b> · ') + '<span style="color:#888">' + def + '</span>' : ''; }
+  else { playNo(); fb.innerHTML = (why ? why + ' · ' : '') + '<b>' + cur + '</b> = ' + def; }
+  document.getElementById('score').textContent = score;
+  const pe = document.getElementById('pts'); pe.textContent = ok ? '+' + p : '✗'; pe.style.color = ok ? '#2a9d47' : '#e94560'; pe.style.opacity = '1';
+  setTimeout(() => pe.style.opacity = '0', 500);
+  SAVE.days[TODAY][LK] = { s: score, c: right }; store();
+  setTimeout(nextWord, ok ? (L.typed && !j.exact ? 1100 : 550) : (L.typed ? 2000 : 1300));
+}
+
+function endGame() {
+  if (ended) return; ended = true; live = false; cancelAnimationFrame(raf);
+  if (_ca) { _ca.pause(); _ca = null; }
+  document.getElementById('typed').blur();
+  SAVE.days[TODAY][LK] = { s: score, c: right };
+  const prevBest = SAVE.best[LK] || 0, nb = score > prevBest; if (nb) SAVE.best[LK] = score; store();
+  playEnd();
+  document.getElementById('end-lvl').textContent = L.ga; document.getElementById('end-lvl').style.color = L.col;
+  document.getElementById('final').textContent = score;
+  document.getElementById('end-extra').innerHTML = right + ' ceart as ' + seen + (nb ? '<br>🏆 Do scór is fearr ar ' + L.ga + '!' : prevBest ? '<br>Is fearr go dtí seo: ' + prevBest : '') + '<br>' + (TEST ? 'Mód tástála' : 'Focail nua amárach!');
+  show('end-screen');
+}
+function copyResult() {
+  const d = SAVE.days[TODAY] || {}, txt = 'Gach Lá · ' + document.getElementById('today-lbl').textContent + '\n' + Object.keys(LEVELS).filter(l => d[l]).map(l => LEVELS[l].ga + ': ' + d[l].s + ' pointe (' + d[l].c + ' ceart)').join('\n');
+  try { navigator.clipboard.writeText(txt); document.getElementById('copy-btn').textContent = 'Cóipeáilte ✓'; } catch (e) {}
+}
+
+/* ── keys ── */
+document.addEventListener('keydown', e => {
+  if (document.getElementById('game-screen').style.display !== 'block') return;
+  if (L && L.typed) { if (e.key === 'Enter') { e.preventDefault(); submitTyped(); } return; }
+  if (e.key === 'ArrowUp' || e.key === '1') { e.preventDefault(); pick(0); }
+  if (e.key === 'ArrowDown' || e.key === '2') { e.preventDefault(); pick(1); }
+});
+goStart();
+</script>
+</body>
+</html>
